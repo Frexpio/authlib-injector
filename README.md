@@ -2,7 +2,7 @@
 [![CI](https://github.com/Frexpio/authlib-injector/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Frexpio/authlib-injector/actions/workflows/ci.yml)
 [![license agpl-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg?style=flat-square)](COPYING.md)
 
-**Frex Injector is an actively maintained fork of Authlib Injector by the original author.** It builds on the original project and will add new features and improvements beyond the standard Authlib Injector.
+**Frex Injector is an actively maintained fork of Authlib Injector by the yushijinhun.** It builds on the original project and will add new features and improvements beyond the standard Authlib Injector.
 
 Frex Injector enables Minecraft servers to use custom Yggdrasil authentication services while retaining compatibility with the Authlib Injector ecosystem. Existing Java package names and `authlibinjector.*` JVM options are kept for compatibility.
 
