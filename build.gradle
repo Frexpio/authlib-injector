@@ -20,7 +20,7 @@ tasks.withType(JavaCompile) {
 
 def buildNumber = System.getenv('AI_BUILD_NUMBER')
 def gitInfo = versionDetails()
-version = System.getenv('AI_VERSION_NUMBER') ?: 'snapshot';
+version = System.getenv('AI_VERSION_NUMBER') ?: '1.2.9';
 if (!gitInfo.isCleanTag) version += '.dirty'
 
 jar {

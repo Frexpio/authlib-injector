@@ -40,4 +40,23 @@ public class MultiAuthConfigTest {
 		Files.write(configPath, "{\"version\":1,\"providers\":[{\"id\":\"custom\",\"type\":\"yggdrasil\",\"apiRoot\":\"https://edited.example/\"}]}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 		assertEquals("https://edited.example/", MultiAuthConfig.loadOrCreate(configPath).getMetadataApiRoot());
 	}
+
+	@Test
+	public void testDefaultsSchemeLessApiRootToHttps(@TempDir Path tempDir) throws Exception {
+		Path configPath = tempDir.resolve("multiAuth.json");
+		Files.write(configPath, "{\"version\":1,\"providers\":[{\"id\":\"custom\",\"type\":\"yggdrasil\",\"apiRoot\":\"ely.by\"}]}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+		assertEquals("https://ely.by/", MultiAuthConfig.loadOrCreate(configPath).getMetadataApiRoot());
+	}
+
+	@Test
+	public void testReplacesMetadataProviderRootWithResolvedRoot(@TempDir Path tempDir) throws Exception {
+		Path configPath = tempDir.resolve("multiAuth.json");
+		Files.write(configPath, "{\"version\":1,\"providers\":[{\"id\":\"custom\",\"type\":\"yggdrasil\",\"apiRoot\":\"https://ely.by\"}]}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		MultiAuthConfig config = MultiAuthConfig.loadOrCreate(configPath);
+
+		assertEquals("https://account.ely.by/api/authlib-injector/",
+				config.withResolvedMetadataApiRoot("https://account.ely.by/api/authlib-injector/").getMetadataApiRoot());
+		assertEquals("https://ely.by/", config.getMetadataApiRoot());
+	}
 }
