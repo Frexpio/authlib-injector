@@ -62,7 +62,7 @@ public final class Config {
 	public static FeatureOption mojangAntiFeatures;
 	public static FeatureOption profileKey;
 	public static FeatureOption usernameCheck;
-	public static FeatureOption mojangFallback;
+	public static boolean multiAuthEnabled;
 	public static boolean noShowServerName;
 	public static int httpdPort;
 
@@ -182,9 +182,14 @@ public final class Config {
 		mojangAntiFeatures = parseFeatureOption("authlibinjector.mojangAntiFeatures");
 		profileKey = parseFeatureOption("authlibinjector.profileKey");
 		usernameCheck = parseFeatureOption("authlibinjector.usernameCheck");
-		mojangFallback = parseFeatureOption("authlibinjector.mojangFallback");
-		if (mojangFallback.isEnabled(false)) {
-			log(WARNING, "Mojang authentication fallback is enabled. Session join access tokens will also be sent to Mojang, and UUIDs from the custom and Mojang authentication servers may collide in rare cases.");
+		String multiAuth = System.getProperty("authlibinjector.multiAuth", "false");
+		if ("true".equalsIgnoreCase(multiAuth)) {
+			multiAuthEnabled = true;
+		} else if ("false".equalsIgnoreCase(multiAuth)) {
+			multiAuthEnabled = false;
+		} else {
+			log(ERROR, "Invalid option for authlibinjector.multiAuth: " + multiAuth + " (expected true or false)");
+			throw new InitializationException();
 		}
 		httpdDisabled = System.getProperty("authlibinjector.disableHttpd") != null;
 		noShowServerName = System.getProperty("authlibinjector.noShowServerName") != null;

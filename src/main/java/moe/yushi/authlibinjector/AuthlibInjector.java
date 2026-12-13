@@ -46,9 +46,9 @@ import java.util.stream.Stream;
 import moe.yushi.authlibinjector.httpd.AntiFeaturesFilter;
 import moe.yushi.authlibinjector.httpd.DefaultURLRedirector;
 import moe.yushi.authlibinjector.httpd.DiscoveryFilter;
-import moe.yushi.authlibinjector.httpd.HasJoinedFallbackFilter;
 import moe.yushi.authlibinjector.httpd.LegacySkinAPIFilter;
-import moe.yushi.authlibinjector.httpd.MojangJoinMirrorFilter;
+import moe.yushi.authlibinjector.httpd.MultiAuthConfig;
+import moe.yushi.authlibinjector.httpd.MultiAuthFilter;
 import moe.yushi.authlibinjector.httpd.ProfileKeyFilter;
 import moe.yushi.authlibinjector.httpd.PublickeysFilter;
 import moe.yushi.authlibinjector.httpd.QueryProfileFilter;
@@ -94,6 +94,7 @@ public final class AuthlibInjector {
 		booted = true;
 		AuthlibInjector.instrumentation = requireNonNull(instrumentation);
 		Config.init();
+		MultiAuthConfig multiAuthConfig = Config.multiAuthEnabled ? loadMultiAuthConfig() : null;
 
 		retransformSupported = instrumentation.isRetransformClassesSupported();
 		if (!retransformSupported) {
@@ -102,8 +103,12 @@ public final class AuthlibInjector {
 
 		log(INFO, "Version: " + AuthlibInjector.class.getPackage().getImplementationVersion());
 
+		if (Config.multiAuthEnabled) {
+			log(INFO, "MultiAuth enabled; ignoring the -javaagent argument and using multiAuth.json");
+			apiUrl = multiAuthConfig.getMetadataApiRoot();
+		}
 		APIMetadata apiMetadata = fetchAPIMetadata(apiUrl);
-		classTransformer = createTransformer(apiMetadata);
+		classTransformer = createTransformer(apiMetadata, multiAuthConfig);
 		instrumentation.addTransformer(classTransformer, retransformSupported);
 
 		ProxyParameterWorkaround.init();
@@ -123,6 +128,17 @@ public final class AuthlibInjector {
 			}
 		}
 		return Optional.ofNullable(prefetched);
+	}
+
+	private static MultiAuthConfig loadMultiAuthConfig() {
+		try {
+			MultiAuthConfig config = MultiAuthConfig.loadOrCreate(Paths.get("multiAuth.json"));
+			config.getMetadataApiRoot();
+			return config;
+		} catch (IOException | RuntimeException e) {
+			log(ERROR, "Unable to load multiAuth.json: " + e.getMessage(), e);
+			throw new InitializationException(e);
+		}
 	}
 
 	private static APIMetadata fetchAPIMetadata(String apiUrl) {
@@ -235,11 +251,11 @@ public final class AuthlibInjector {
 		return a.equals(b);
 	}
 
-	private static List<URLFilter> createFilters(APIMetadata config) {
+	private static List<URLFilter> createFilters(APIMetadata config, MultiAuthConfig multiAuthConfig) {
 		if (Config.httpdDisabled) {
 			log(INFO, "Disabled local HTTP server");
-			if (Config.mojangFallback.isEnabled(false)) {
-				log(WARNING, "Mojang authentication fallback cannot work because the local HTTP server is disabled");
+			if (Config.multiAuthEnabled) {
+				log(WARNING, "MultiAuth cannot work because the local HTTP server is disabled");
 			}
 			return emptyList();
 		}
@@ -278,16 +294,15 @@ public final class AuthlibInjector {
 
 		filters.add(new DiscoveryFilter());
 
-		if (Config.mojangFallback.isEnabled(false)) {
-			filters.add(new HasJoinedFallbackFilter(config.getApiRoot()));
-			filters.add(new MojangJoinMirrorFilter(config.getApiRoot()));
+		if (multiAuthConfig != null) {
+			filters.add(new MultiAuthFilter(multiAuthConfig));
 		}
 
 		return filters;
 	}
 
-	private static ClassTransformer createTransformer(APIMetadata config) {
-		URLProcessor urlProcessor = new URLProcessor(createFilters(config), new DefaultURLRedirector(config));
+	private static ClassTransformer createTransformer(APIMetadata config, MultiAuthConfig multiAuthConfig) {
+		URLProcessor urlProcessor = new URLProcessor(createFilters(config, multiAuthConfig), new DefaultURLRedirector(config));
 
 		ClassTransformer transformer = new ClassTransformer();
 		transformer.setIgnores(Config.ignoredPackages);
