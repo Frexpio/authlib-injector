@@ -31,7 +31,7 @@ For a configurable authentication-provider chain, enable MultiAuth:
 -javaagent:{/path/to/frex-injector.jar}={any-value-ignored-in-MultiAuth-mode}
 -Dauthlibinjector.multiAuth=true
 ```
-On first launch, Frex Injector creates `multiAuth.json` in the server's working directory. Startup will fail until you replace the generated Yggdrasil placeholder's `apiRoot` with your authentication server URL. Restart after editing; the agent argument is ignored and the file is the source of truth. The first configured Yggdrasil provider supplies the API metadata and regular authentication API endpoints. Join requests are registered with every provider; `hasJoined` checks providers in order.
+On first launch, Frex Injector creates `multiAuth.json` in the server's working directory. Startup will fail until you replace the generated Yggdrasil placeholder's `apiRoot` with your authentication server URL. Restart after editing; the agent argument is ignored and the file is the source of truth. Scheme-less `apiRoot` values default to HTTPS. The first configured Yggdrasil provider supplies the API metadata and regular authentication API endpoints; if its metadata advertises an API-location redirect, that resolved URL is used for its authentication endpoints too. Join requests are registered with every provider; `hasJoined` checks providers in order.
 
 Example configuration:
 ```json

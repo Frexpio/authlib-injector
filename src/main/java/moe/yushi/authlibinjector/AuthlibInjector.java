@@ -108,6 +108,9 @@ public final class AuthlibInjector {
 			apiUrl = multiAuthConfig.getMetadataApiRoot();
 		}
 		APIMetadata apiMetadata = fetchAPIMetadata(apiUrl);
+		if (multiAuthConfig != null) {
+			multiAuthConfig = multiAuthConfig.withResolvedMetadataApiRoot(apiMetadata.getApiRoot());
+		}
 		classTransformer = createTransformer(apiMetadata, multiAuthConfig);
 		instrumentation.addTransformer(classTransformer, retransformSupported);
 

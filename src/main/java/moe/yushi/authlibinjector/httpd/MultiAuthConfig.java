@@ -172,6 +172,10 @@ public final class MultiAuthConfig {
 			String apiRoot = null;
 			if (type == ProviderType.YGGDRASIL) {
 				apiRoot = asJsonString(rawProvider.get("apiRoot"));
+				if (!apiRoot.regionMatches(true, 0, "http://", 0, 7)
+						&& !apiRoot.regionMatches(true, 0, "https://", 0, 8)) {
+					apiRoot = "https://" + apiRoot;
+				}
 				try {
 					URL parsedApiRoot = new URL(apiRoot);
 					if (!("http".equals(parsedApiRoot.getProtocol()) || "https".equals(parsedApiRoot.getProtocol()))
@@ -218,6 +222,19 @@ public final class MultiAuthConfig {
 		for (Provider provider : providers) {
 			if (provider.getType() == ProviderType.YGGDRASIL) {
 				return provider.getApiRoot();
+			}
+		}
+		throw new IllegalArgumentException("multiAuth.json must configure at least one Yggdrasil provider for the Minecraft authentication API");
+	}
+
+	public MultiAuthConfig withResolvedMetadataApiRoot(String apiRoot) {
+		List<Provider> resolvedProviders = new ArrayList<>(providers);
+		for (int i = 0; i < resolvedProviders.size(); i++) {
+			Provider provider = resolvedProviders.get(i);
+			if (provider.getType() == ProviderType.YGGDRASIL) {
+				resolvedProviders.set(i, new Provider(provider.getId(), provider.getType(), apiRoot,
+						provider.shouldStopFallbackIfProfileExists()));
+				return new MultiAuthConfig(resolvedProviders, timeoutMillis, continueOnProviderUnavailable);
 			}
 		}
 		throw new IllegalArgumentException("multiAuth.json must configure at least one Yggdrasil provider for the Minecraft authentication API");
