@@ -26,8 +26,42 @@ Configure the Minecraft server with the following JVM parameter:
 -javaagent:{/path/to/frex-injector.jar}={Authentication Server URL}
 ```
 
+For a configurable authentication-provider chain, enable MultiAuth:
+```
+-javaagent:{/path/to/frex-injector.jar}={any-value-ignored-in-MultiAuth-mode}
+-Dauthlibinjector.multiAuth=true
+```
+On first launch, Frex Injector creates `multiAuth.json` in the server's working directory. Startup will fail until you replace the generated Yggdrasil placeholder's `apiRoot` with your authentication server URL. Restart after editing; the agent argument is ignored and the file is the source of truth. The first configured Yggdrasil provider supplies the API metadata and regular authentication API endpoints. Join requests are registered with every provider; `hasJoined` checks providers in order.
+
+Example configuration:
+```json
+{
+  "version": 1,
+  "timeoutSeconds": 5,
+  "onProviderUnavailable": "deny",
+  "providers": [
+    {
+      "id": "mojang",
+      "type": "mojang",
+      "stopFallbackIfProfileExists": true
+    },
+    {
+      "id": "custom",
+      "type": "yggdrasil",
+      "apiRoot": "https://auth.example/",
+      "stopFallbackIfProfileExists": false
+    }
+  ]
+}
+```
+The provider array order determines the `hasJoined` authentication order. `stopFallbackIfProfileExists` prevents an account from falling through to a later provider if that provider already has the requested username but rejects authentication. `onProviderUnavailable` accepts `deny` (the default, fail closed) or `continue`. Provider access tokens are sent to every configured provider.
+
 ## Options
 ```
+-Dauthlibinjector.multiAuth={true|false}
+    Enable the ordered provider chain configured in multiAuth.json.
+    When enabled, the value after '=' in the -javaagent argument is ignored.
+
 -Dauthlibinjector.mojangNamespace={default|enabled|disabled}
     Whether to enable Mojang namespace (@mojang suffix).
     It's enabled by default if the authentication server does NOT send feature.no_mojang_namespace option.
@@ -51,14 +85,8 @@ Configure the Minecraft server with the following JVM parameter:
     Only SOCKS protocol is supported.
     URL format: socks://<host>:<port>
 
-    This proxy setting is used only when accessing Mojang's servers, including for the Mojang namespace and authentication fallback.
+    This proxy setting is used only when accessing Mojang's servers, including for the Mojang namespace and MultiAuth providers.
     To enable proxy for your customized authentication server, see https://docs.oracle.com/javase/8/docs/technotes/guides/net/proxies.html .
-
--Dauthlibinjector.mojangFallback={default|enabled|disabled}
-    Whether to fall back to Mojang authentication when the custom authentication server rejects a joining player.
-    When enabled, session join requests are also sent to Mojang, so it can verify a player if the custom server returns HTTP 204 or another 4xx response for the player's hasJoined request.
-    The join access token is sent to Mojang, and UUIDs from the custom and Mojang authentication servers may collide in rare cases.
-    Also enable this option in the JVM of clients running Frex Injector; unmodified clients already register their sessions with Mojang directly.
 
 -Dauthlibinjector.legacySkinPolyfill={default|enabled|disabled}
     Whether to polyfill legacy skin API, namely 'GET /skins/MinecraftSkins/{username}.png'.
@@ -80,7 +108,7 @@ Configure the Minecraft server with the following JVM parameter:
     Features (see below) depending on local HTTP server will be unavailable:
      - Mojang namespace
      - Legacy skin API polyfill
-     - Mojang authentication fallback
+     - MultiAuth provider chain
 
 -Dauthlibinjector.httpdPort={port}
     Sets the port used by the local HTTP server, defaults to 0 (randomly chosen).

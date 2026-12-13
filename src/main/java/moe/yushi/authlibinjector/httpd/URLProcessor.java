@@ -17,7 +17,6 @@
 package moe.yushi.authlibinjector.httpd;
 
 import static moe.yushi.authlibinjector.util.IOUtils.CONTENT_TYPE_TEXT;
-import static moe.yushi.authlibinjector.util.IOUtils.asBytes;
 import static moe.yushi.authlibinjector.util.IOUtils.transfer;
 import static moe.yushi.authlibinjector.util.Logging.log;
 import static moe.yushi.authlibinjector.util.Logging.Level.DEBUG;
@@ -139,7 +138,7 @@ public class URLProcessor {
 					String domain = matcher.group("domain");
 					String path = matcher.group("path");
 					for (URLFilter filter : filters) {
-						if (filter.canHandle(domain)) {
+						if (filter.canHandle(domain, path)) {
 							Optional<Response> result;
 							try {
 								result = filter.handle(urlProcessor, domain, path, session);
@@ -158,7 +157,7 @@ public class URLProcessor {
 					String target = redirector.redirect(domain, path)
 							.orElseGet(() -> protocol + "://" + domain + path);
 					try {
-						return reverseProxy(session, target, null, null);
+						return reverseProxy(session, target);
 					} catch (IOException e) {
 						log(WARNING, "Reverse proxy error", e);
 						return Response.newFixedLength(Status.BAD_GATEWAY, CONTENT_TYPE_TEXT, "Bad Gateway");
@@ -174,63 +173,14 @@ public class URLProcessor {
 	private static final Set<String> ignoredHeaders = new HashSet<>(Arrays.asList("host", "expect", "connection", "keep-alive", "transfer-encoding"));
 
 	@SuppressWarnings("resource")
-	Response reverseProxy(IHTTPSession session, String upstream, String fallback, Proxy fallbackProxy) throws IOException {
+	Response reverseProxy(IHTTPSession session, String upstream) throws IOException {
 		String url = session.getQueryParameterString() == null ? upstream : upstream + "?" + session.getQueryParameterString();
 
 		HttpURLConnection conn = openConnection(session, url, null);
-		int responseCode = conn.getResponseCode();
-		if (fallback != null && isAuthenticationRejected(responseCode)) {
-			conn.disconnect();
-			String fallbackUrl = session.getQueryParameterString() == null ? fallback : fallback + "?" + session.getQueryParameterString();
-			log(INFO, "Custom authentication rejected the session with HTTP " + responseCode + "; trying Mojang authentication");
-			conn = openConnection(session, fallbackUrl, fallbackProxy);
-		}
 		return responseFromConnection(conn);
 	}
 
-	private static boolean isAuthenticationRejected(int responseCode) {
-		return responseCode == Status.NO_CONTENT.getRequestStatus()
-				|| (responseCode >= 400 && responseCode < 500);
-	}
-
-	Response reverseProxyJoin(IHTTPSession session, String upstream, String fallback, Proxy fallbackProxy) throws IOException {
-		InputStream requestBodyStream = session.getInputStream();
-		byte[] requestBody = requestBodyStream == null ? new byte[0] : asBytes(requestBodyStream);
-		HttpURLConnection customConnection = openConnection(session, upstream, null, requestBody);
-		int customResponseCode = customConnection.getResponseCode();
-		HttpURLConnection mojangConnection = null;
-		try {
-			mojangConnection = openConnection(session, fallback, fallbackProxy, requestBody);
-			int mojangResponseCode = mojangConnection.getResponseCode();
-			log(DEBUG, "Mojang join registration returned HTTP " + mojangResponseCode);
-			if (mojangResponseCode == Status.NO_CONTENT.getRequestStatus()
-					&& customResponseCode != Status.NO_CONTENT.getRequestStatus()) {
-				discardResponse(customConnection);
-				return responseFromConnection(mojangConnection);
-			}
-		} catch (IOException e) {
-			log(WARNING, "Failed to register the session with Mojang for authentication fallback", e);
-		}
-		if (mojangConnection != null) {
-			discardResponse(mojangConnection);
-		}
-		return responseFromConnection(customConnection);
-	}
-
-	private void discardResponse(HttpURLConnection conn) {
-		try {
-			InputStream in = conn.getResponseCode() >= 400 ? conn.getErrorStream() : conn.getInputStream();
-			if (in != null) {
-				in.close();
-			}
-		} catch (IOException e) {
-			log(DEBUG, "Failed to close a mirrored join response", e);
-		} finally {
-			conn.disconnect();
-		}
-	}
-
-	private Response responseFromConnection(HttpURLConnection conn) throws IOException {
+	Response responseFromConnection(HttpURLConnection conn) throws IOException {
 		int responseCode = conn.getResponseCode();
 		String reponseMessage = conn.getResponseMessage();
 
@@ -309,22 +259,4 @@ public class URLProcessor {
 		return conn;
 	}
 
-	private HttpURLConnection openConnection(IHTTPSession session, String url, Proxy proxy, byte[] requestBody) throws IOException {
-		Map<String, String> requestHeaders = new LinkedHashMap<>(session.getHeaders());
-		ignoredHeaders.forEach(requestHeaders::remove);
-
-		log(DEBUG, "Reverse proxy: > " + session.getMethod() + " " + url + ", headers: " + requestHeaders);
-
-		HttpURLConnection conn = (HttpURLConnection) (proxy == null
-				? new URL(url).openConnection()
-				: new URL(url).openConnection(proxy));
-		conn.setRequestMethod(session.getMethod());
-		conn.setDoOutput(true);
-		requestHeaders.forEach(conn::setRequestProperty);
-
-		try (OutputStream upstreamOut = conn.getOutputStream()) {
-			upstreamOut.write(requestBody);
-		}
-		return conn;
-	}
 }
