@@ -9,7 +9,7 @@ Frex Injector enables Minecraft servers to use custom Yggdrasil authentication s
 **[See the wiki](https://yushijinhun.github.io/authlib-injector) for protocol documentation and detailed usage instructions.**
 
 ## Download
-Download the latest Frex Injector build from the [GitHub Actions artifacts](https://github.com/Frexpio/authlib-injector/actions/workflows/ci.yml) or [releases](https://github.com/Frexpio/authlib-injector/releases).
+Download the latest Frex Injector build from the [GitHub Actions artifacts](https://github.com/Frexpio/frex-injector/actions/workflows/ci.yml) or [releases](https://github.com/Frexpio/frex-injector/releases).
 
 ## Build
 Dependencies: Gradle, JDK 17+. The target Java platform version is 8.
